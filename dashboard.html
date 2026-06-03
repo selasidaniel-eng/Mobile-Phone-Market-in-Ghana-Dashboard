@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Phone Market Dashboard - Ghana</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .stat-card.premium {
+            border-left-color: #764ba2;
+        }
+
+        .stat-card.budget {
+            border-left-color: #f093fb;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-container h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.3em;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .filters-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .filters-section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        select, input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #764ba2;
+        }
+
+        .table-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+        }
+
+        .table-container h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: #f8f9fa;
+        }
+
+        th {
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+            color: #333;
+            border-bottom: 2px solid #ddd;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            background: #e9ecef;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .badge-brand {
+            background: #e7f3ff;
+            color: #0066cc;
+        }
+
+        .badge-price-low {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .badge-price-high {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            table {
+                font-size: 0.9em;
+            }
+
+            td, th {
+                padding: 8px;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📱 Mobile Phone Market Dashboard</h1>
+            <p class="subtitle">Ghana Market Analysis - Interactive Data Exploration</p>
+        </header>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="loading">Loading data...</div>
+        </div>
+
+        <div class="charts-grid" id="chartsGrid">
+            <div class="chart-container">
+                <h3>Price Distribution</h3>
+                <canvas id="priceChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>Market Share by Brand</h3>
+                <canvas id="brandChart"></canvas>
+            </div>
+        </div>
+
+        <div class="filters-section">
+            <h3>Filter & Search</h3>
+            <div class="filters-grid">
+                <div>
+                    <label for="brandFilter">Brand:</label>
+                    <select id="brandFilter">
+                        <option value="">All Brands</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="regionFilter">Region:</label>
+                    <select id="regionFilter">
+                        <option value="">All Regions</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="minPrice">Min Price (¢):</label>
+                    <input type="number" id="minPrice" placeholder="0">
+                </div>
+                <div>
+                    <label for="maxPrice">Max Price (¢):</label>
+                    <input type="number" id="maxPrice" placeholder="10000">
+                </div>
+                <div>
+                    <label for="minRam">Min RAM (GB):</label>
+                    <select id="minRam">
+                        <option value="">Any</option>
+                        <option value="4">4GB</option>
+                        <option value="6">6GB</option>
+                        <option value="8">8GB</option>
+                        <option value="12">12GB</option>
+                    </select>
+                </div>
+                <button onclick="applyFilters()">Apply Filters</button>
+                <button onclick="resetFilters()" style="background: #999;">Reset</button>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <h3>Phone Inventory</h3>
+            <table id="phoneTable">
+                <thead>
+                    <tr>
+                        <th onclick="sortTable(0)">Brand</th>
+                        <th onclick="sortTable(1)">Model</th>
+                        <th onclick="sortTable(2)">Price (¢)</th>
+                        <th>Storage/RAM</th>
+                        <th>Camera (MP)</th>
+                        <th>Battery</th>
+                        <th>Screen</th>
+                        <th>Region</th>
+                        <th>Color</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="9" class="no-data">Loading data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        let filteredData = [];
+        let charts = {};
+
+        // Load and parse CSV
+        async function loadData() {
+            try {
+                const response = await fetch('Mobile-Phones.csv');
+                const csv = await response.text();
+                
+                Papa.parse(csv, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        allData = results.data;
+                        filteredData = [...allData];
+                        initializeDashboard();
+                    },
+                    error: function(error) {
+                        console.error('Error parsing CSV:', error);
+                        document.getElementById('statsGrid').innerHTML = 
+                            '<div class="no-data">Error loading data. Make sure Mobile-Phones.csv is in the same directory.</div>';
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading CSV:', error);
+                document.getElementById('statsGrid').innerHTML = 
+                    '<div class="no-data">Error loading CSV file</div>';
+            }
+        }
+
+        function initializeDashboard() {
+            populateFilters();
+            updateStats();
+            updateCharts();
+            updateTable();
+        }
+
+        function populateFilters() {
+            const brands = [...new Set(allData.map(d => d.brand).filter(Boolean))].sort();
+            const regions = [...new Set(allData.map(d => d.region).filter(Boolean))].sort();
+
+            const brandSelect = document.getElementById('brandFilter');
+            brands.forEach(brand => {
+                const option = document.createElement('option');
+                option.value = brand;
+                option.textContent = brand;
+                brandSelect.appendChild(option);
+            });
+
+            const regionSelect = document.getElementById('regionFilter');
+            regions.forEach(region => {
+                const option = document.createElement('option');
+                option.value = region;
+                option.textContent = region;
+                regionSelect.appendChild(option);
+            });
+        }
+
+        function updateStats() {
+            const prices = filteredData.map(d => parseFloat(d['price(¢)'])).filter(p => !isNaN(p));
+            const avgPrice = prices.length ? (prices.reduce((a, b) => a + b) / prices.length).toFixed(0) : 0;
+            const minPrice = prices.length ? Math.min(...prices).toFixed(0) : 0;
+            const maxPrice = prices.length ? Math.max(...prices).toFixed(0) : 0;
+            const uniqueBrands = new Set(filteredData.map(d => d.brand).filter(Boolean)).size;
+
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Total Phones</div>
+                    <div class="stat-value">${filteredData.length}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Unique Brands</div>
+                    <div class="stat-value">${uniqueBrands}</div>
+                </div>
+                <div class="stat-card budget">
+                    <div class="stat-label">Avg Price</div>
+                    <div class="stat-value">¢${avgPrice}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Price Range</div>
+                    <div class="stat-value">¢${minPrice}-${maxPrice}</div>
+                </div>
+            `;
+        }
+
+        function updateCharts() {
+            updatePriceChart();
+            updateBrandChart();
+        }
+
+        function updatePriceChart() {
+            const prices = filteredData
+                .map(d => parseFloat(d['price(¢)']))
+                .filter(p => !isNaN(p))
+                .sort((a, b) => a - b);
+
+            const bins = 10;
+            const min = Math.min(...prices);
+            const max = Math.max(...prices);
+            const binSize = (max - min) / bins;
+
+            const binLabels = [];
+            const binCounts = Array(bins).fill(0);
+
+            prices.forEach(price => {
+                const binIndex = Math.min(
+                    Math.floor((price - min) / binSize),
+                    bins - 1
+                );
+                binCounts[binIndex]++;
+            });
+
+            for (let i = 0; i < bins; i++) {
+                const start = (min + i * binSize).toFixed(0);
+                const end = (min + (i + 1) * binSize).toFixed(0);
+                binLabels.push(`¢${start}-${end}`);
+            }
+
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            if (charts.price) charts.price.destroy();
+            
+            charts.price = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: binLabels,
+                    datasets: [{
+                        label: 'Number of Phones',
+                        data: binCounts,
+                        backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBrandChart() {
+            const brandCounts = {};
+            filteredData.forEach(d => {
+                if (d.brand) {
+                    brandCounts[d.brand] = (brandCounts[d.brand] || 0) + 1;
+                }
+            });
+
+            const sortedBrands = Object.entries(brandCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+
+            const ctx = document.getElementById('brandChart').getContext('2d');
+            if (charts.brand) charts.brand.destroy();
+
+            charts.brand = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedBrands.map(b => b[0]),
+                    datasets: [{
+                        data: sortedBrands.map(b => b[1]),
+                        backgroundColor: [
+                            'rgba(102, 126, 234, 0.8)',
+                            'rgba(118, 75, 162, 0.8)',
+                            'rgba(240, 147, 251, 0.8)',
+                            'rgba(255, 159, 64, 0.8)',
+                            'rgba(75, 192, 192, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(201, 203, 207, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('tableBody');
+            
+            if (filteredData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="no-data">No phones match your filters</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredData.map(phone => {
+                const price = parseFloat(phone['price(¢)']) || 0;
+                const priceClass = price < 2000 ? 'badge-price-low' : 'badge-price-high';
+                
+                return `
+                    <tr>
+                        <td><span class="badge badge-brand">${phone.brand || ''}</span></td>
+                        <td>${phone.model || ''}</td>
+                        <td><strong>¢${price.toFixed(0)}</strong></td>
+                        <td>${phone['storage(GB)'] || '-'}GB / ${phone['ram(GB)'] || '-'}GB</td>
+                        <td>${phone.main_camera || '-'}</td>
+                        <td>${phone['battery(mAh)'] || '-'} mAh</td>
+                        <td>${phone['screen_size(inch)'] || '-'}"</td>
+                        <td>${phone.region || '-'}</td>
+                        <td>${phone.color || '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function applyFilters() {
+            const brand = document.getElementById('brandFilter').value;
+            const region = document.getElementById('regionFilter').value;
+            const minPrice = parseFloat(document.getElementById('minPrice').value) || 0;
+            const maxPrice = parseFloat(document.getElementById('maxPrice').value) || Infinity;
+            const minRam = parseFloat(document.getElementById('minRam').value) || 0;
+
+            filteredData = allData.filter(phone => {
+                const price = parseFloat(phone['price(¢)']) || 0;
+                const ram = parseFloat(phone['ram(GB)']) || 0;
+
+                return (!brand || phone.brand === brand) &&
+                       (!region || phone.region === region) &&
+                       price >= minPrice &&
+                       price <= maxPrice &&
+                       ram >= minRam;
+            });
+
+            updateStats();
+            updateCharts();
+            updateTable();
+        }
+
+        function resetFilters() {
+            document.getElementById('brandFilter').value = '';
+            document.getElementById('regionFilter').value = '';
+            document.getElementById('minPrice').value = '';
+            document.getElementById('maxPrice').value = '';
+            document.getElementById('minRam').value = '';
+            
+            filteredData = [...allData];
+            updateStats();
+            updateCharts();
+            updateTable();
+        }
+
+        let sortColumn = -1;
+        let sortDirection = 1;
+
+        function sortTable(columnIndex) {
+            const tbody = document.getElementById('tableBody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+
+            if (sortColumn === columnIndex) {
+                sortDirection *= -1;
+            } else {
+                sortColumn = columnIndex;
+                sortDirection = 1;
+            }
+
+            rows.sort((a, b) => {
+                const cellA = a.children[columnIndex].textContent.trim();
+                const cellB = b.children[columnIndex].textContent.trim();
+
+                const numA = parseFloat(cellA.replace(/[^0-9.-]/g, ''));
+                const numB = parseFloat(cellB.replace(/[^0-9.-]/g, ''));
+
+                if (!isNaN(numA) && !isNaN(numB)) {
+                    return (numA - numB) * sortDirection;
+                }
+
+                return cellA.localeCompare(cellB) * sortDirection;
+            });
+
+            tbody.innerHTML = '';
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
+        // Load data on page load
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>
